@@ -29,7 +29,8 @@ input{border:2px dashed var(--pink);background:var(--card);border-radius:999px;p
 input:focus-visible,button:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
 .btn{background:var(--pink);color:#fff;border:0;border-radius:999px;padding:12px 26px;font-weight:700;cursor:pointer;box-shadow:0 6px 0 #d4558a;transition:transform .1s}
 .btn:active{transform:translateY(4px);box-shadow:0 2px 0 #d4558a}
-#mus{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:70;background:var(--card);border:0;border-radius:50%;width:44px;height:44px;font-size:20px;cursor:pointer}
+#mus,#mt{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:70;background:var(--card);border:0;border-radius:50%;width:44px;height:44px;font-size:20px;cursor:pointer}
+#mt{right:64px}
 /* envelope */
 .env{position:relative;width:260px;height:170px;background:#ffb3d1;border-radius:10px;cursor:pointer;border:0;margin-top:10px;animation:bob 2.4s ease-in-out infinite alternate}
 @keyframes bob{to{transform:translateY(-10px) rotate(-2deg)}}
@@ -87,6 +88,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--pink);outline-o
 </head>
 <body>
 <canvas id="cf"></canvas>
+<button id="mt" aria-label="Mute or unmute sounds">🔊</button>
 <button id="mus" aria-label="Play birthday tune">🎵</button>
 
 <section class="scene on" id="s0">
@@ -142,7 +144,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--pink);outline-o
 
 <script>
 const $=s=>document.querySelector(s);
-const N='Aisha',F='Soumya';let au=null;
+const N='Aisha',F='Soumya';let au=null,mute=false;
 /* background floaters */
 ['🌸','💗','✨','🎈','🦋','🍓','🧁','⭐'].forEach((e,i)=>{for(let k=0;k<2;k++){const d=document.createElement('div');d.className='fl';d.textContent=e;d.style.left=Math.random()*96+'%';d.style.animationDuration=14+Math.random()*14+'s';d.style.animationDelay=-Math.random()*20+'s';document.body.append(d)}});
 /* cursor sparkles */
@@ -154,39 +156,56 @@ function burst(x,y,n=110){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=3+Ma
 (function loop(){cx.clearRect(0,0,cv.width,cv.height);P=P.filter(p=>p.l-->0);P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.22;p.vx*=.99;p.r+=p.vr;cx.save();cx.translate(p.x,p.y);cx.rotate(p.r);cx.fillStyle=p.c;cx.globalAlpha=Math.min(1,p.l/40);cx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);cx.restore()});requestAnimationFrame(loop)})();
 /* tune */
 const M=[[392,.75],[392,.25],[440,1],[392,1],[523,1],[494,2],[392,.75],[392,.25],[440,1],[392,1],[587,1],[523,2],[392,.75],[392,.25],[784,1],[659,1],[523,1],[494,1],[440,1],[698,.75],[698,.25],[659,1],[523,1],[587,1],[523,2]];
-function tune(){try{au=au||new (window.AudioContext||window.webkitAudioContext)();let t=au.currentTime+.05;M.forEach(([f,b])=>{const o=au.createOscillator(),g=au.createGain(),d=b*.4;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(au.destination);o.start(t);o.stop(t+d+.05);t+=d})}catch(e){}}
+function tune(){if(mute)return;try{ac();let t=au.currentTime+.05;M.forEach(([f,b])=>{const o=au.createOscillator(),g=au.createGain(),d=b*.4;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(au.destination);o.start(t);o.stop(t+d+.05);t+=d})}catch(e){}}
 $('#mus').onclick=tune;
+function ac(){au=au||new (window.AudioContext||window.webkitAudioContext)();if(au.state==='suspended')au.resume();return au}
+function noise(d,type,f,v,q=1,w=0){if(mute)return;const a=ac(),n=a.sampleRate*d|0,b=a.createBuffer(1,n,a.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=Math.random()*2-1;const s=a.createBufferSource(),fl=a.createBiquadFilter(),g=a.createGain(),t=a.currentTime+w;s.buffer=b;fl.type=type;fl.frequency.value=f;fl.Q.value=q;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl);fl.connect(g);g.connect(a.destination);s.start(t);return fl}
+function tone(f,d,v=.15,ty='sine',w=0,f2){if(mute)return;const a=ac(),o=a.createOscillator(),g=a.createGain(),t=a.currentTime+w;o.type=ty;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.05)}
+const SFX={
+blow(){const f=noise(.8,'bandpass',1100,.7,.7);if(f){const t=au.currentTime;f.frequency.setValueAtTime(1100,t);f.frequency.exponentialRampToValueAtTime(250,t+.7)}},
+pop(){noise(.14,'highpass',1500,1);tone(200,.14,.6,'sine',0,50)},
+scratch(){noise(.08,'bandpass',3000+Math.random()*2500,.22,2)},
+boom(q){if(!q)tone(450,.35,.07,'sine',0,2200);const w=q?0:.35;noise(1,'lowpass',450,1.2,.5,w);tone(100,.8,.7,'sine',w,30);for(let i=0;i<16;i++)noise(.05,'highpass',4500,.3,1,w+.1+Math.random()*.8)},
+chime(){[660,880,1320].forEach((f,i)=>tone(f,.5,.12,'triangle',i*.09))},
+tada(){[523,659,784,1047].forEach((f,i)=>tone(f,.4,.13,'triangle',i*.1))},
+clap(){for(let i=0;i<45;i++)noise(.05,'bandpass',1800+Math.random()*2500,.2,1,Math.random()*1.4)},
+note(){noise(.15,'bandpass',2500,.3);tone(880,.2,.1,'sine',.05)},
+tick(){tone(1700+Math.random()*400,.03,.025,'square')},
+blip(){tone(500,.14,.1,'sine',0,900)},
+shoot(){tone(2400,1.3,.07,'sine',0,300)}
+};
+$('#mt').onclick=()=>{mute=!mute;$('#mt').textContent=mute?'🔇':'🔊'};
 /* scenes */
-function go(id){document.querySelectorAll('.scene').forEach(s=>s.classList.remove('on'));$(id).classList.add('on')}
+function go(id){document.querySelectorAll('.scene').forEach(s=>s.classList.remove('on'));$(id).classList.add('on');SFX.blip()}
 /* 0 envelope */
-$('#env').onclick=()=>{$('#env').classList.add('open');burst(innerWidth/2,innerHeight/2,60);setTimeout(()=>{$('#ttl').textContent='Happy Birthday, '+N+'! 🎂';buildCake();go('#s1')},1700)};
+$('#env').onclick=()=>{$('#env').classList.add('open');SFX.chime();burst(innerWidth/2,innerHeight/2,60);setTimeout(()=>{$('#ttl').textContent='Happy Birthday, '+N+'! 🎂';buildCake();go('#s1')},1700)};
 /* 1 cake */
 let lit=5;
 function buildCake(){lit=5;$('#cs').innerHTML='';$('#ttl').classList.remove('on');$('#n1').hidden=true;$('#h1').textContent='Tap each flame to blow it out, then make a wish 🤫';
-for(let i=0;i<5;i++){const c=document.createElement('button');c.className='cd';c.setAttribute('aria-label','Blow out candle '+(i+1));c.innerHTML='<i></i><div class="fm"></div>';c.onclick=()=>{if(c.classList.contains('out'))return;c.classList.add('out');if(--lit==0){const r=$('.cake').getBoundingClientRect();burst(r.left+r.width/2,r.top,160);$('#ttl').classList.add('on');$('#h1').textContent='Wish made! It’s definitely coming true 💫';$('#n1').hidden=false;tune()}};$('#cs').append(c)}}
+for(let i=0;i<5;i++){const c=document.createElement('button');c.className='cd';c.setAttribute('aria-label','Blow out candle '+(i+1));c.innerHTML='<i></i><div class="fm"></div>';c.onclick=()=>{if(c.classList.contains('out'))return;c.classList.add('out');SFX.blow();if(--lit==0){const r=$('.cake').getBoundingClientRect();burst(r.left+r.width/2,r.top,160);$('#ttl').classList.add('on');$('#h1').textContent='Wish made! It’s definitely coming true 💫';$('#n1').hidden=false;SFX.clap();tune()}};$('#cs').append(c)}}
 $('#n1').onclick=()=>{buildSky();go('#s2')};
 /* 2 balloons */
 const W=['May your day be as sweet as you are 🍰','May every dream you whisper come true ✨','Wishing you laughter that makes your cheeks hurt 😄','May you always feel as loved as you make others feel 💗','Here’s to adventures, snacks and cozy days 🌈','You make the world softer. Never change 🌸'];
 const C=['#ff7eb3','#a58bff','#7ed6ff','#ffd34d','#7ee8b0','#ff9a76'];let pop=0;
 function buildSky(){pop=0;const s=$('#sky');s.innerHTML='';$('#n2').hidden=true;$('#wish').textContent='Every balloon hides a wish for you ✨';
-W.forEach((w,i)=>{const b=document.createElement('button');b.className='b';b.setAttribute('aria-label','Pop balloon '+(i+1));b.style.left=(i%3)*31+6+'%';b.style.top=(i<3?4:42)+(i%2)*8+'%';b.style.setProperty('--c',C[i]);b.style.setProperty('--dl',i*.2+'s');b.innerHTML='<span></span>';b.onclick=()=>{const r=b.getBoundingClientRect();burst(r.left+37,r.top+46,50);b.remove();$('#wish').textContent=w;if(++pop==W.length){$('#n2').hidden=false;burst(innerWidth/2,innerHeight/3,120)}};s.append(b)})}
+W.forEach((w,i)=>{const b=document.createElement('button');b.className='b';b.setAttribute('aria-label','Pop balloon '+(i+1));b.style.left=(i%3)*31+6+'%';b.style.top=(i<3?4:42)+(i%2)*8+'%';b.style.setProperty('--c',C[i]);b.style.setProperty('--dl',i*.2+'s');b.innerHTML='<span></span>';b.onclick=()=>{const r=b.getBoundingClientRect();burst(r.left+37,r.top+46,50);SFX.pop();b.remove();$('#wish').textContent=w;if(++pop==W.length){SFX.tada();$('#n2').hidden=false;burst(innerWidth/2,innerHeight/3,120)}};s.append(b)})}
 $('#n2').onclick=()=>{initScratch();go('#s4')};
 /* scratch card */
-function initScratch(){const c=$('#sc'),g=c.getContext('2d');g.globalCompositeOperation='source-over';const gr=g.createLinearGradient(0,0,300,180);gr.addColorStop(0,'#d9c9ff');gr.addColorStop(.5,'#ffc2dc');gr.addColorStop(1,'#c9e8ff');g.fillStyle=gr;g.fillRect(0,0,300,180);g.fillStyle='#6b2a4d';g.font='700 20px Quicksand,sans-serif';g.textAlign='center';g.fillText('✨ scratch me ✨',150,96);c.style.opacity=1;c.style.pointerEvents='';$('#n4').hidden=true;let d=0;
-const dr=e=>{if(!d)return;const r=c.getBoundingClientRect();g.globalCompositeOperation='destination-out';g.beginPath();g.arc((e.clientX-r.left)*300/r.width,(e.clientY-r.top)*180/r.height,20,0,6.3);g.fill()};
+function initScratch(){const c=$('#sc'),g=c.getContext('2d');g.globalCompositeOperation='source-over';const gr=g.createLinearGradient(0,0,300,180);gr.addColorStop(0,'#d9c9ff');gr.addColorStop(.5,'#ffc2dc');gr.addColorStop(1,'#c9e8ff');g.fillStyle=gr;g.fillRect(0,0,300,180);g.fillStyle='#6b2a4d';g.font='700 20px Quicksand,sans-serif';g.textAlign='center';g.fillText('✨ scratch me ✨',150,96);c.style.opacity=1;c.style.pointerEvents='';$('#n4').hidden=true;let d=0,ls=0;
+const dr=e=>{if(!d)return;if(Date.now()-ls>45){ls=Date.now();SFX.scratch()}const r=c.getBoundingClientRect();g.globalCompositeOperation='destination-out';g.beginPath();g.arc((e.clientX-r.left)*300/r.width,(e.clientY-r.top)*180/r.height,20,0,6.3);g.fill()};
 c.onpointerdown=e=>{d=1;c.setPointerCapture(e.pointerId);dr(e)};c.onpointermove=dr;
-c.onpointerup=()=>{d=0;const a=g.getImageData(0,0,300,180).data;let n=0;for(let i=3;i<a.length;i+=64)if(!a[i])n++;if(n>a.length/64*.4){c.style.opacity=0;c.style.pointerEvents='none';burst(innerWidth/2,innerHeight/2,150);$('#n4').hidden=false}}}
+c.onpointerup=()=>{d=0;const a=g.getImageData(0,0,300,180).data;let n=0;for(let i=3;i<a.length;i+=64)if(!a[i])n++;if(n>a.length/64*.4){c.style.opacity=0;c.style.pointerEvents='none';SFX.tada();burst(innerWidth/2,innerHeight/2,150);$('#n4').hidden=false}}}
 /* jar of reasons */
 const R=['Your laugh can fix a bad day 😂','You turn ordinary plans into adventures 🌍','Your kindness is quietly everywhere 💗','You’re cutest when you’re being stubborn 🙈','You’re the one everyone wants to call first 📞','Your smile changes the whole room ☀️','You make me want to be a better human 🌱','You always know the right thing to say 🫶'];let ri=0,pc=0;
 $('#n4').onclick=()=>{ri=0;pc=0;$('#note').textContent='Your first note is waiting 💛';$('#n5').hidden=true;go('#s5')};
-$('#jar').onclick=()=>{const n=$('#note');n.textContent=R[ri++%R.length];n.style.animation='none';n.offsetWidth;n.style.animation='in .5s';const r=$('#jar').getBoundingClientRect();burst(r.left+r.width/2,r.top+20,30);if(++pc>=5)$('#n5').hidden=false};
+$('#jar').onclick=()=>{const n=$('#note');n.textContent=R[ri++%R.length];n.style.animation='none';n.offsetWidth;n.style.animation='in .5s';const r=$('#jar').getBoundingClientRect();burst(r.left+r.width/2,r.top+20,30);SFX.note();if(++pc>=5)$('#n5').hidden=false};
 $('#n5').onclick=()=>{go('#s3');type()};
 $('#n3').onclick=()=>go('#s6');
-$('#s6').addEventListener('pointerdown',e=>{if(!e.target.closest('button'))burst(e.clientX,e.clientY,90)});
+$('#s6').addEventListener('pointerdown',e=>{if(!e.target.closest('button')){const x=e.clientX,y=e.clientY;SFX.boom();setTimeout(()=>burst(x,y,90),350)}});
 /* 3 letter */
 let tm;
-function type(){clearInterval(tm);const t=`Dear ${N},\n\nToday the world celebrates the day it got you. You turn ordinary days into stories worth remembering, and your smile is basically a tiny sunrise.\n\nI hope today is wrapped in laughter, cake and everyone who adores you. Thank you for being exactly you.\n\nHappy Birthday! 🎂${F?'\n\nWith all my love,\n'+F+' 💖':''}`;const el=$('#typ');el.textContent='';let i=0;tm=setInterval(()=>{el.textContent=t.slice(0,++i);if(i>=t.length){clearInterval(tm);burst(innerWidth/2,innerHeight/2,100)}},32)}
-$('#mw').onclick=()=>{const s=document.createElement('div');s.className='star';s.textContent='🌠';s.style.left='90vw';s.style.top='8vh';document.body.append(s);setTimeout(()=>{s.remove();for(let i=0;i<4;i++)setTimeout(()=>burst(Math.random()*innerWidth,Math.random()*innerHeight*.6,70),i*180)},1400)};
+function type(){clearInterval(tm);const t=`Dear ${N},\n\nToday the world celebrates the day it got you. You turn ordinary days into stories worth remembering, and your smile is basically a tiny sunrise.\n\nI hope today is wrapped in laughter, cake and everyone who adores you. Thank you for being exactly you.\n\nHappy Birthday! 🎂${F?'\n\nWith all my love,\n'+F+' 💖':''}`;const el=$('#typ');el.textContent='';let i=0;tm=setInterval(()=>{el.textContent=t.slice(0,++i);if(i%3==0)SFX.tick();if(i>=t.length){clearInterval(tm);SFX.tada();burst(innerWidth/2,innerHeight/2,100)}},32)}
+$('#mw').onclick=()=>{SFX.shoot();const s=document.createElement('div');s.className='star';s.textContent='🌠';s.style.left='90vw';s.style.top='8vh';document.body.append(s);setTimeout(()=>{s.remove();for(let i=0;i<4;i++)setTimeout(()=>{SFX.boom(1);burst(Math.random()*innerWidth,Math.random()*innerHeight*.6,70)},i*180)},1400)};
 $('#rp').onclick=()=>{clearInterval(tm);$('#env').classList.remove('open');go('#s0')};
 </script>
 </body>
